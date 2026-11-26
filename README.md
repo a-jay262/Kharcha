@@ -10,6 +10,7 @@ and keeps each user's data in a Google Sheet in their own Google Drive. There is
 | `index.html` | The whole app |
 | `config.js` | Your Google OAuth client ID (the only thing you edit) |
 | `privacy.html` | Privacy policy, linked from the app and the Google sign-in screen |
+| `terms.html` | Terms of service, linked from the app and the Google sign-in screen |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Lets the app install and open offline |
 
 ## One-time setup (about 20 minutes)
@@ -27,6 +28,7 @@ and keeps each user's data in a Google Sheet in their own Google Drive. There is
    - Audience: **External**.
    - App home page: `https://<your-username>.github.io/kharcha/`
    - Privacy policy: `https://<your-username>.github.io/kharcha/privacy.html`
+   - Terms of service: `https://<your-username>.github.io/kharcha/terms.html`
    - Authorized domain: `<your-username>.github.io`
    - Data access (scopes): add only `.../auth/drive.file`.
    - While testing, add the Google accounts of you and your friends under **Test users** (up to 100).
@@ -36,8 +38,8 @@ and keeps each user's data in a Google Sheet in their own Google Drive. There is
    - No redirect URIs are needed.
 5. Copy the **Client ID** and paste it into `config.js`, then upload `config.js` again.
 
-### 3. Privacy page
-Replace both `CONTACT_EMAIL` in `privacy.html` with the email you want people to contact.
+### 3. Privacy and terms pages
+Replace `CONTACT_EMAIL` in `privacy.html` and `terms.html` with the email you want people to contact.
 
 ### 4. Opening it to everyone
 While the project is in **Testing**, only test users can sign in. When you are ready, press
@@ -53,4 +55,3 @@ the Kharcha name and icon on the sign-in screen.
   so a user can sign in on a new phone and get their data back.
 - Sheet tabs: `Entries`, `Categories`, `Accounts`, `Subscriptions`, `Goals`, `GoalCosts`, `Settings`.
   The app does all calculations; the sheet only stores data. Users can open it from Settings.
-- Backups: Settings > Download a backup saves a `.json` file. During setup, "Restore from a backup file" loads one.
