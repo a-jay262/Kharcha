@@ -1160,7 +1160,7 @@ function viewAdd() {
       <input id="wf" class="t" placeholder="e.g. Keep extra in JazzCash" value="${esc(f.whatFor)}" oninput="ui.form.whatFor=this.value">`;
   } else {
     h += `<label class="f">${f.type === 'Salary' ? 'Credited to' : 'Taken out of'}</label>
-      <div class="chips">${nonCash().map(a => chip(a, 'paidFrom')).join('')}</div>
+      <div class="chips">${(f.type === 'Salary' ? data.accounts : nonCash()).map(a => chip(a, 'paidFrom')).join('')}</div>
       <label class="f" for="wf">Note (optional)</label>
       <input id="wf" class="t" placeholder="${f.type === 'Salary' ? 'e.g. December salary' : 'e.g. ATM near office'}" value="${esc(f.whatFor)}" oninput="ui.form.whatFor=this.value">`;
   }
@@ -1350,7 +1350,7 @@ function viewSettings() {
   <div class="muted" style="text-align:center;margin:14px 0"><a href="terms.html">Terms of service</a> · <a href="privacy.html">Privacy policy</a></div>`;
 }
 function salarySheet() {
-  const st = data.settings || {}, acc = nonCash();
+  const st = data.settings || {}, acc = nonCash().concat('Cash');
   openSheet(`<h3>Salary & savings</h3>
     <label class="f" for="ss-c">Currency</label><input id="ss-c" class="t" maxlength="5" value="${esc(cur())}">
     <label class="f" for="ss-s">Usual monthly salary</label><input id="ss-s" class="t" type="number" inputmode="decimal" value="${esc(st.salary || '')}">
@@ -1450,14 +1450,14 @@ function viewSetup() {
     <label class="f" for="s-base">Base savings${c$}</label><input id="s-base" class="t" type="number" inputmode="decimal" placeholder="0" value="${esc(s.baseSavings)}" oninput="su('baseSavings', this.value)">
     <div class="muted">Money you already have saved and want to keep aside. It stays as it is.</div>
     <label class="f">Where do you keep what is left of your salary?</label>
-    <div class="chips">${banks.map(a => `<button class="chip ${s.leftoverAccount === a ? 'on' : ''}" onclick="su('leftoverAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
+    <div class="chips">${banks.concat('Cash').map(a => `<button class="chip ${s.leftoverAccount === a ? 'on' : ''}" onclick="su('leftoverAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
     <div class="muted">When your next salary comes in, what was left of the previous one is added to your savings.</div>
     ${nav(3, 'setupNext4()')}</div>`;
   if (s.step === 5) return dots + `<div class="card"><h2>Your latest salary</h2>
     <div class="muted">Tracking starts from your latest salary. Log it now (this month's or last month's), or skip and add it later from Add > Salary.</div>
     <div class="seg" style="margin:10px 0"><button class="${s.logSalary ? 'on' : ''}" onclick="su('logSalary', true);render()">Log it now</button><button class="${!s.logSalary ? 'on' : ''}" onclick="su('logSalary', false);render()">Later</button></div>
     ${s.logSalary ? `<label class="f" for="s-sd">Date it came in</label><input id="s-sd" class="t" type="date" value="${esc(s.salaryDate)}" onchange="su('salaryDate', this.value)">
-      <label class="f">Credited to</label><div class="chips">${banks.map(a => `<button class="chip ${s.salaryAccount === a ? 'on' : ''}" onclick="su('salaryAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
+      <label class="f">Credited to</label><div class="chips">${banks.concat('Cash').map(a => `<button class="chip ${s.salaryAccount === a ? 'on' : ''}" onclick="su('salaryAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
       <div class="muted" style="margin-top:8px">Amount: ${rs0(Number(s.salary) || 0)}. The balances you entered already include it.</div>` : ''}
     ${nav(4, 'finishSetup()', 'Finish')}</div>`;
   return '';
@@ -1471,8 +1471,8 @@ function setupNext2() {
   const s = ui.setup, names = s.accounts.map(a => String(a.name).trim().toLowerCase()).filter(Boolean);
   if (!nonCashSetup().length) return toast('Add at least one bank account or wallet.');
   if (new Set(names).size !== names.length) return toast('Two accounts have the same name.');
-  if (!s.leftoverAccount || !nonCashSetup().includes(s.leftoverAccount)) su('leftoverAccount', nonCashSetup()[0]);
-  if (!s.salaryAccount || !nonCashSetup().includes(s.salaryAccount)) su('salaryAccount', nonCashSetup()[0]);
+  if (!s.leftoverAccount || !nonCashSetup().concat('Cash').includes(s.leftoverAccount)) su('leftoverAccount', nonCashSetup()[0]);
+  if (!s.salaryAccount || !nonCashSetup().concat('Cash').includes(s.salaryAccount)) su('salaryAccount', nonCashSetup()[0]);
   setupStep(3);
 }
 function setupNext3() {
