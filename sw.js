@@ -1,5 +1,5 @@
 // Keeps the app itself on the phone so it opens offline. Sheet data is cached by the app, not here.
-const CACHE = 'kharcha-v3';
+const CACHE = 'kharcha-v4';
 const FILES = ['./', 'index.html', 'config.js', 'privacy.html', 'terms.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -12,13 +12,13 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Same-site files: try the network first (so updates show up), fall back to the cached copy.
+// Same-site files: always check the server first (skipping the browser's 10-minute cache, so updates show up), fall back to the cached copy.
 // Requests to Google (sign-in and the user's sheet) are left alone.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
   );
