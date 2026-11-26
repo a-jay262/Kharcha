@@ -12,13 +12,6 @@
   <a href="https://a-jay262.github.io/kharcha/terms.html">Terms</a>
 </p>
 
-<p align="center">
-  <img src="docs/2-home.png" width="200" alt="Home screen">
-  <img src="docs/3-add.png" width="200" alt="Adding a spend">
-  <img src="docs/4-savings.png" width="200" alt="Savings">
-  <img src="docs/5-goal.png" width="200" alt="A goal with its savings projection">
-</p>
-
 ## What it does
 
 Most budget apps count from the 1st of the month. Kharcha counts from **one salary to the next**, so your budget lines up with when you actually get paid, whatever date that is.
