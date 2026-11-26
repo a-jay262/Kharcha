@@ -7,7 +7,7 @@
 <p align="center">
   A salary-to-salary budget app that keeps your data in your own Google Drive.<br>
   <a href="https://a-jay262.github.io/kharcha/"><b>Open Kharcha</b></a> ·
-  <a href="https://github.com/a-jay262/kharcha/issues/new?template=access-request.yml"><b>Request access</b></a> ·
+  <a href="https://github.com/a-jay262/kharcha/issues/new?title=Access%20request&body=Name%3A%0AGoogle%20account%20%28Gmail%29%20to%20add%3A%0ADevice%20%28Android%20/%20iPhone%20/%20computer%29%3A%0A%0A-%20%5Bx%5D%20I%20have%20read%20the%20Terms%20of%20service%20%28https%3A//a-jay262.github.io/kharcha/terms.html%29%20and%20Privacy%20policy%20%28https%3A//a-jay262.github.io/kharcha/privacy.html%29.%0A-%20%5Bx%5D%20I%20understand%20this%20issue%20is%20public%2C%20so%20my%20Gmail%20address%20will%20be%20visible."><b>Request access</b></a> ·
   <a href="https://a-jay262.github.io/kharcha/privacy.html">Privacy</a> ·
   <a href="https://a-jay262.github.io/kharcha/terms.html">Terms</a>
 </p>
@@ -46,11 +46,11 @@ Read the full [privacy policy](https://a-jay262.github.io/kharcha/privacy.html).
 
 Kharcha is in testing, so Google only lets approved accounts sign in for now.
 
-1. [Open an access request](https://github.com/a-jay262/kharcha/issues/new?template=access-request.yml) with the Google account you want to use.
-2. You will get a reply on the issue once your account is added.
+1. [Ask for access](https://github.com/a-jay262/kharcha/issues/new?title=Access%20request&body=Name%3A%0AGoogle%20account%20%28Gmail%29%20to%20add%3A%0ADevice%20%28Android%20/%20iPhone%20/%20computer%29%3A%0A%0A-%20%5Bx%5D%20I%20have%20read%20the%20Terms%20of%20service%20%28https%3A//a-jay262.github.io/kharcha/terms.html%29%20and%20Privacy%20policy%20%28https%3A//a-jay262.github.io/kharcha/privacy.html%29.%0A-%20%5Bx%5D%20I%20understand%20this%20issue%20is%20public%2C%20so%20my%20Gmail%20address%20will%20be%20visible.). It opens a short request on GitHub with the details to fill in. You need a free GitHub account.
+2. You will get a reply on the request once your Google account is added.
 3. Open **[a-jay262.github.io/kharcha](https://a-jay262.github.io/kharcha/)** and tap **Continue with Google**.
 
-Issues are public, so the Gmail address in your request is visible to anyone. Use an address you are comfortable sharing.
+Requests on GitHub are public, so anyone can see the Gmail address you write. Use one you are comfortable sharing.
 
 ## Using it on your phone
 
@@ -75,7 +75,7 @@ You can change all of it later in Settings.
 - To leave, sign out in Settings, delete the Kharcha sheet from your Drive, and remove Kharcha at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
 ## Something not working?
-[Report a problem](https://github.com/a-jay262/kharcha/issues/new?template=bug-report.yml). Please hide amounts before attaching screenshots.
+[Open an issue](https://github.com/a-jay262/kharcha/issues/new) describing what happened. Please do not include your balances, and hide amounts before attaching screenshots (tap the eye on the Savings page).
 
 ## Running your own copy
 Kharcha is plain HTML and JavaScript with no build step. To host it under your own Google Cloud project, follow [SETUP.md](SETUP.md).
