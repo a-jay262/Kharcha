@@ -276,45 +276,67 @@ function monthSummary(m) {
   const planned = planSalary != null ? planSalary - budget : null;
   return { period: p, list, cats, spent, budget, salary, planned, planSalary, note: gc.length ? 'Goal costs this month: ' + gc.map(c => goalName(c.goalId) + ', ' + c.category + ' ' + rs(c.amount)).join(' · ') : '' };
 }
+// How much one entry changes one account's balance.
+function entryEffect(e, name) {
+  const t = typeOf(e), amt = e.amount;
+  if (t === 'Salary') return e.paidFrom === name ? amt : 0;
+  if (t === 'Spend') return e.paidFrom === name ? -amt : 0;
+  if (t === 'Cash withdrawal') return (name === 'Cash' ? amt : 0) - (e.paidFrom === name ? amt : 0);
+  if (t === 'Transfer') return (e.toAccount === name ? amt : 0) - (e.paidFrom === name ? amt : 0);
+  return 0;
+}
+// Entries on or before the day a balance was set are already part of that balance.
+function afterBaseline(a, e) {
+  const setAt = a.setAt ? Date.parse(a.setAt) : 0;
+  const logged = e.pending ? Date.now() : (e.loggedAt ? Date.parse(e.loggedAt) : 0);
+  return e.date > a.asOf || (e.date === a.asOf && logged > setAt);
+}
 function accountBalance(name) {
   const a = (data && data.accountDetails || []).find(x => x.name === name);
   if (!a || a.start == null || !a.asOf) return null;
-  const setAt = a.setAt ? Date.parse(a.setAt) : 0;
-  return allEntries().reduce((bal, e) => {
-    const logged = e.pending ? Date.now() : (e.loggedAt ? Date.parse(e.loggedAt) : 0);
-    if (!(e.date > a.asOf || (e.date === a.asOf && logged > setAt))) return bal;
-    const t = typeOf(e), amt = e.amount;
-    if (t === 'Salary') return e.paidFrom === name ? bal + amt : bal;
-    if (t === 'Spend') return e.paidFrom === name ? bal - amt : bal;
-    if (t === 'Cash withdrawal') return bal + (name === 'Cash' ? amt : 0) - (e.paidFrom === name ? amt : 0);
-    if (t === 'Transfer') return bal - (e.paidFrom === name ? amt : 0) + (e.toAccount === name ? amt : 0);
-    return bal;
-  }, a.start);
+  return allEntries().reduce((bal, e) => afterBaseline(a, e) ? bal + entryEffect(e, name) : bal, a.start);
 }
+// The account base savings are kept in (optional). Money spent from it, or added to it, changes base savings.
+function baseAcct() {
+  const n = data && data.settings && data.settings.baseAccount;
+  return n && (data.accountDetails || []).some(a => a.name === n && a.asOf) ? n : '';
+}
+function baseEntries() {
+  const n = baseAcct(); if (!n) return [];
+  const a = data.accountDetails.find(x => x.name === n);
+  return allEntries().filter(e => afterBaseline(a, e) && entryEffect(e, n) !== 0);
+}
+function baseChangeTotal() { const n = baseAcct(); return baseEntries().reduce((s, e) => s + entryEffect(e, n), 0); }
 function cashOnHand() { return accountBalance('Cash'); }
 function settingNum(k, dflt) { const v = data && data.settings ? Number(data.settings[k]) : NaN; return isNaN(v) ? dflt : v; }
 function leftoverAcct() { return (data && data.settings && data.settings.leftoverAccount) || ''; }
-// Base savings stay as they are. When a new salary comes in, what was left of the previous one is added to "saved from salary".
+// Base savings: a fixed amount, or, if kept in an account, that amount plus whatever was added to or taken from that account.
+// When a new salary comes in, what was left of the previous one is added to "saved from salary". Spending paid from the
+// base savings account already lowered base savings, so it is added back there; total savings come out the same either way.
 function computeSavings() {
-  const base = settingNum('baseSavings', 0), start = settingNum('savingsStart', 0);
+  const base0 = settingNum('baseSavings', 0), start = settingNum('savingsStart', 0), bn = baseAcct(), be = baseEntries();
   const sal = salaryEntries().map(e => e.date.slice(0, 7));
-  if (!sal.length) return { months: [], base: { base, start } };
+  const firstStart = salaryEntries().length ? salaryEntries()[0].date : null;
+  let base = base0 + be.filter(e => !firstStart || e.date < firstStart).reduce((s, e) => s + entryEffect(e, bn), 0);
+  if (!sal.length) return { months: [], base: { base: base0, start, now: base } };
   let saved = start; const rows = [];
   monthsBetween(sal[0], [sal[sal.length - 1], thisMonth()].sort()[1]).forEach(m => {
     const p = period(m);
     if (!p) { rows.push({ month: m, status: 'Waiting for salary', saved, base, total: saved + base }); return; }
     const spent = entriesFor(m).reduce((a, e) => a + e.amount, 0), unspent = p.salary - spent, moved = !!p.end;
-    if (moved) saved += unspent;
-    rows.push({ month: m, creditedOn: p.start, salary: p.salary, spent, unspent, status: moved ? 'Moved' : 'In progress',
-      added: moved ? unspent : null, saved, base, total: saved + base });
+    const baseChange = be.filter(e => inPeriod(e, p)).reduce((s, e) => s + entryEffect(e, bn), 0);
+    base += baseChange;
+    if (moved) saved += unspent - baseChange;
+    rows.push({ month: m, creditedOn: p.start, salary: p.salary, spent, unspent, baseChange, status: moved ? 'Moved' : 'In progress',
+      added: moved ? unspent - baseChange : null, saved, base, total: saved + base });
   });
-  return { months: rows, base: { base, start } };
+  return { months: rows, base: { base: base0, start, now: base } };
 }
 let savCache = null;
 function savMonths() { return (savCache || (savCache = computeSavings())).months; }
 function savBase() { return (savCache || (savCache = computeSavings())).base; }
 function savingsRows() { return savMonths().filter(r => r.total != null); }
-function latestSavings() { const s = savingsRows(); return s.length ? s[s.length - 1] : { total: settingNum('baseSavings', 0) + settingNum('savingsStart', 0), base: settingNum('baseSavings', 0), saved: settingNum('savingsStart', 0) }; }
+function latestSavings() { const s = savingsRows(); if (s.length) return s[s.length - 1]; const b = settingNum('baseSavings', 0) + baseChangeTotal(), st = settingNum('savingsStart', 0); return { total: b + st, base: b, saved: st }; }
 function money(n) { return ui.reveal ? rs(n) : cur() + ' ••••••'; }
 function toggleReveal() { ui.reveal = !ui.reveal; render(); }
 function spendMonths() {                       // salary months from the first salary to the current one
@@ -580,9 +602,14 @@ async function applyChange(b) {
           d.log.forEach(e => { if (e.paidFrom === old) e.paidFrom = nn; if (e.toAccount === old) e.toAccount = nn; });
           await saveList('Entries', d.log);
           if (d.settings.leftoverAccount === old) await saveSettings({ leftoverAccount: nn });
+          if (d.settings.baseAccount === old) await saveSettings({ baseAccount: nn });
         }
       } else need(!b.newName || b.newName === 'Cash', 'Cash cannot be renamed, because cash on hand depends on it.');
-      if (b.balance !== undefined && b.balance !== null && b.balance !== '') Object.assign(a, bal());
+      if (b.balance !== undefined && b.balance !== null && b.balance !== '') {
+        // Setting a new balance restarts this account's count, so keep what base savings had gained or lost so far.
+        if (baseAcct() === a.name) { const ch = baseChangeTotal(); if (ch) await saveSettings({ baseSavings: settingNum('baseSavings', 0) + ch }); }
+        Object.assign(a, bal());
+      }
       return saveList('Accounts', det);
     }
     if (b.op === 'delete') {
@@ -590,6 +617,7 @@ async function applyChange(b) {
       const used = d.log.filter(e => e.paidFrom === a.name || e.toAccount === a.name).length;
       need(!used, 'This account has ' + used + (used === 1 ? ' entry' : ' entries') + ', so it cannot be deleted. Rename it instead.');
       need(d.settings.leftoverAccount !== a.name, 'This is where your leftover salary is saved. Pick another savings account first (Settings > Salary & savings).');
+      need(d.settings.baseAccount !== a.name, 'Your base savings are kept here. Pick another account for them first (Settings > Salary & savings).');
       d.accountDetails = det.filter(x => x !== a);
       return saveList('Accounts', d.accountDetails);
     }
@@ -1269,8 +1297,9 @@ function viewSavings() {
       <button class="iconbtn" aria-label="${ui.reveal ? 'Hide amounts' : 'Show amounts'}" onclick="toggleReveal()">${eyeIcon(ui.reveal)}</button>
     </div>
     <div class="hero" onclick="toggleReveal()" style="cursor:pointer">${money(latest.total)}</div>
-    <div class="kv"><span>Base savings</span><span>${money(latest.base)}</span></div>
+    <div class="kv"><span>Base savings${baseAcct() ? ' · ' + esc(baseAcct()) : ''}</span><span>${money(latest.base)}</span></div>
     <div class="kv"><span>Saved from salary${acct ? ' · ' + esc(acct) : ''}</span><span>${money(latest.saved)}</span></div>
+    ${running && running.baseChange ? `<div class="muted" style="margin-top:8px">${money(Math.abs(running.baseChange))} ${running.baseChange < 0 ? 'taken from' : 'added to'} base savings in ${esc(baseAcct())} this salary period.${running.baseChange < 0 ? ' Spending paid from it is counted here now and added back when the next salary is credited, so your salary savings cover it.' : ''}</div>` : ''}
   </div>`;
   if (running) {
     h += `<div class="card"><h2>${mLabel(running.month, true)} salary</h2>
@@ -1293,9 +1322,9 @@ function viewSavingsHistory() {
   const base = savBase(), acct = leftoverAcct();
   const rows = savMonths().filter(r => r.status);
   let h = `<div class="card"><h2>How savings work</h2>
-    <div class="kv"><span>Base savings</span><span>${money(base.base)}</span></div>
+    <div class="kv"><span>Base savings now${baseAcct() ? ' · ' + esc(baseAcct()) : ''}</span><span>${money(base.now)}</span></div>
     <div class="kv"><span>Saved from salary at the start</span><span>${money(base.start)}</span></div>
-    <div class="muted" style="margin-top:8px">Base savings stay as they are. Each time a salary is credited, what was left of the previous salary is added to your savings${acct ? ' in ' + esc(acct) : ''}.</div></div>`;
+    <div class="muted" style="margin-top:8px">${baseAcct() ? `Base savings go down when you pay from ${esc(baseAcct())} or move money out of it, and go up when you add money to it.` : 'Base savings stay as they are.'} Each time a salary is credited, what was left of the previous salary is added to your savings${acct ? ' in ' + esc(acct) : ''}.</div></div>`;
   const withTotals = rows.filter(r => r.total != null);
   if (withTotals.length > 1 && ui.reveal) {
     h += `<div class="card"><h2>Total savings by salary month</h2><div class="chart" id="c-savhist"></div></div>`;
@@ -1313,7 +1342,8 @@ function viewSavingsHistory() {
       ${r.salary != null ? `<div class="kv"><span>Salary</span><span>${money(r.salary)}</span></div>` : ''}
       ${r.spent != null ? `<div class="kv"><span>Spent</span><span>${money(r.spent)}</span></div>` : ''}
       ${r.unspent != null ? `<div class="kv"><span>${done ? 'Left over' : 'Left so far'}</span><span style="${r.unspent < 0 && ui.reveal ? 'color:var(--crit)' : ''}">${money(r.unspent)}</span></div>` : ''}
-      ${r.added != null ? `<div class="kv"><span>Added to savings</span><span>${money(r.added)}</span></div>` : ''}
+      ${r.baseChange ? `<div class="kv"><span>${r.baseChange < 0 ? 'Taken from' : 'Added to'} base savings${baseAcct() ? ' · ' + esc(baseAcct()) : ''}</span><span>${money(Math.abs(r.baseChange))}</span></div>` : ''}
+      ${r.added != null ? `<div class="kv"><span>Added to saved from salary</span><span>${money(r.added)}</span></div>` : ''}
       <div class="kv"><span>Saved from salary</span><span>${money(r.saved)}</span></div>
       <div class="kv"><span>Base savings</span><span>${money(r.base)}</span></div>
       <div class="kv"><span><b>Total savings</b></span><span><b>${money(r.total)}</b></span></div>
@@ -1354,8 +1384,11 @@ function salarySheet() {
   openSheet(`<h3>Salary & savings</h3>
     <label class="f" for="ss-c">Currency</label><input id="ss-c" class="t" maxlength="5" value="${esc(cur())}">
     <label class="f" for="ss-s">Usual monthly salary</label><input id="ss-s" class="t" type="number" inputmode="decimal" value="${esc(st.salary || '')}">
-    <label class="f" for="ss-b">Base savings</label><input id="ss-b" class="t" type="number" inputmode="decimal" value="${esc(st.baseSavings || 0)}">
-    <div class="muted">Money you already have saved and keep aside. It stays as it is.</div>
+    <label class="f" for="ss-b">Base savings now</label><input id="ss-b" class="t" type="number" inputmode="decimal" value="${esc(Math.round((Number(st.baseSavings) || 0) + baseChangeTotal()))}">
+    <div class="muted">Money you already have saved and keep aside.</div>
+    <label class="f">Base savings are kept in</label>
+    <div class="chips" id="ss-ba"><button class="chip ${!baseAcct() ? 'on' : ''}" data-v="" onclick="pickChip(this)">Not one account</button>${(data.accounts || []).map(a => `<button class="chip ${baseAcct() === a ? 'on' : ''}" data-v="${esc(a)}" onclick="pickChip(this)">${esc(a)}</button>`).join('')}</div>
+    <div class="muted">If you pick an account, paying from it or moving money in or out of it changes your base savings.</div>
     <label class="f">Leftover salary is saved in</label>
     <div class="chips" id="ss-l">${acc.map(a => `<button class="chip ${st.leftoverAccount === a ? 'on' : ''}" onclick="pickChip(this)">${esc(a)}</button>`).join('')}</div>
     <label class="f" for="ss-st">Saved from salary before you started</label><input id="ss-st" class="t" type="number" inputmode="decimal" value="${esc(st.savingsStart || 0)}">
@@ -1365,7 +1398,10 @@ function pickChip(el) { Array.prototype.forEach.call(el.parentNode.children, c =
 async function saveSalarySettings() {
   const v = id => document.getElementById(id).value.trim();
   const on = document.querySelector('#ss-l .chip.on');
-  const values = { currency: v('ss-c') || 'Rs', salary: Number(v('ss-s')) || 0, baseSavings: Number(v('ss-b')) || 0,
+  const ba = document.querySelector('#ss-ba .chip.on'), baseAccount = ba ? ba.dataset.v : '';
+  const prevBA = data.settings.baseAccount; data.settings.baseAccount = baseAccount;
+  const change = baseChangeTotal(); data.settings.baseAccount = prevBA;
+  const values = { currency: v('ss-c') || 'Rs', salary: Number(v('ss-s')) || 0, baseSavings: (Number(v('ss-b')) || 0) - change, baseAccount,
     savingsStart: Number(v('ss-st')) || 0, leftoverAccount: on ? on.textContent : (data.settings.leftoverAccount || '') };
   closeSheet();
   await post({ action: 'settings', values }, 'Saved.');
@@ -1448,7 +1484,10 @@ function viewSetup() {
     ${nav(2, 'setupNext3()')}</div>`;
   if (s.step === 4) return dots + `<div class="card"><h2>Savings</h2>
     <label class="f" for="s-base">Base savings${c$}</label><input id="s-base" class="t" type="number" inputmode="decimal" placeholder="0" value="${esc(s.baseSavings)}" oninput="su('baseSavings', this.value)">
-    <div class="muted">Money you already have saved and want to keep aside. It stays as it is.</div>
+    <div class="muted">Money you already have saved and want to keep aside.</div>
+    <label class="f">Where are your base savings kept?</label>
+    <div class="chips"><button class="chip ${!s.baseAccount ? 'on' : ''}" onclick="su('baseAccount', '');render()">Not one account</button>${banks.concat('Cash').map(a => `<button class="chip ${s.baseAccount === a ? 'on' : ''}" onclick="su('baseAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
+    <div class="muted">If you pick an account, paying from it or adding money to it changes your base savings.</div>
     <label class="f">Where do you keep what is left of your salary?</label>
     <div class="chips">${banks.concat('Cash').map(a => `<button class="chip ${s.leftoverAccount === a ? 'on' : ''}" onclick="su('leftoverAccount', ${esc(JSON.stringify(a))});render()">${esc(a)}</button>`).join('')}</div>
     <div class="muted">When your next salary comes in, what was left of the previous one is added to your savings.</div>
@@ -1496,7 +1535,7 @@ async function finishSetup() {
     const accounts = s.accounts.filter(a => String(a.name).trim()).map(a => ({ name: String(a.name).trim(), type: a.type, start: Number(a.balance) || 0, asOf: d, setAt }));
     const cats = s.categories.filter(c => String(c.name).trim()).map(c => ({ name: String(c.name).trim(), budget: Number(c.budget) || 0 }));
     const settings = { currency: String(s.currency || 'Rs').trim() || 'Rs', salary: Number(s.salary) || 0, baseSavings: Number(s.baseSavings) || 0,
-      savingsStart: 0, leftoverAccount: s.leftoverAccount, onboarded: 1, startedOn: d };
+      savingsStart: 0, leftoverAccount: s.leftoverAccount, baseAccount: (s.baseAccount && accounts.some(a => a.name === s.baseAccount)) ? s.baseAccount : '', onboarded: 1, startedOn: d };
     await writeTab('Accounts', accounts.map(toRow.Accounts));
     await writeTab('Categories', cats.map(toRow.Categories));
     await writeTab('Settings', Object.entries(settings));
