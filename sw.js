@@ -1,5 +1,5 @@
 // Keeps the app itself on the phone so it opens offline. Sheet data is cached by the app, not here.
-const CACHE = 'kharcha-v6';
+const CACHE = 'kharcha-v7';
 const FILES = ['./', 'index.html', 'config.js', 'privacy.html', 'terms.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
